@@ -158,7 +158,8 @@ if not gps_df.empty:
     g.add_trace(go.Scatter(x=gps_df["t_utc"], y=gps_df["pdop"]), row=2, col=2)
     g.update_xaxes(title_text="UTC", row=2, col=1)
     g.update_xaxes(title_text="UTC", row=2, col=2)
-    g.update_layout(height=500, showlegend=False)
+    g.update_xaxes(showspikes=True, spikemode="across", spikesnap="cursor", spikethickness=1)
+    g.update_layout(height=500, showlegend=False, hovermode="x unified", spikedistance=-1)
     st.plotly_chart(g, use_container_width=True)
 
 if not temp_df.empty:
@@ -170,8 +171,8 @@ if not temp_df.empty:
     e.add_trace(go.Scatter(x=temp_df["t_utc"], y=temp_df["temperature_c"]), row=1, col=1)
     e.add_trace(go.Scatter(x=temp_df["t_utc"], y=temp_df["pressure_pa"]), row=1, col=2)
     e.add_trace(go.Scatter(x=temp_df["t_utc"], y=temp_df["humidity_pct"]), row=1, col=3)
-    e.update_xaxes(title_text="UTC")
-    e.update_layout(height=340, showlegend=False)
+    e.update_xaxes(title_text="UTC", showspikes=True, spikemode="across", spikesnap="cursor", spikethickness=1)
+    e.update_layout(height=340, showlegend=False, hovermode="x unified", spikedistance=-1)
     st.plotly_chart(e, use_container_width=True)
 
 if not gyro_df.empty:
@@ -187,5 +188,6 @@ if not gyro_df.empty:
     for c in ("qw", "qx", "qy", "qz"):
         i.add_trace(go.Scatter(x=gyro_df["t_utc"], y=gyro_df[c], name=c), row=3, col=1)
     i.update_xaxes(title_text="UTC", row=3, col=1)
-    i.update_layout(height=720)
+    i.update_xaxes(showspikes=True, spikemode="across", spikesnap="cursor", spikethickness=1)
+    i.update_layout(height=720, hovermode="x unified", spikedistance=-1)
     st.plotly_chart(i, use_container_width=True)
