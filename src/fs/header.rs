@@ -31,7 +31,14 @@ pub(super) struct Header {
     pub(super) check_number: u32,
     write_count: u8,
 
-    _pad: [u8; 464],
+    // 0 = no cached fix, 1 = fields below are valid.
+    pub(super) last_fix_valid: u8,
+    // (compiler inserts 2 bytes alignment pad here for i32)
+    pub(super) last_fix_lat_e7: i32,
+    pub(super) last_fix_lon_e7: i32,
+    pub(super) last_fix_alt_cm: i32,
+
+    _pad: [u8; 452],
 }
 const _: () = assert!(size_of::<Header>() == 512);
 

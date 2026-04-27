@@ -107,13 +107,27 @@ async fn main(spawner: Spawner) {
 
     info!("Frequency raised to 10MHz");
 
+    // LED init (passed into GPS::new for cache-hit blink, reused later
+    // by get_time for the red "waiting for fix" indicator)
+
+    let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(80)).unwrap();
+    let mut rmt_buffer = smart_led_buffer!(1);
+    let mut fix_led = SmartLedsAdapter::new(rmt.channel0, peripherals.GPIO8, &mut rmt_buffer);
+
     // I2C init
 
     let i2c = init_i2c(peripherals.I2C0, peripherals.GPIO0, peripherals.GPIO20);
     let i2c_bus = init_i2c_bus(i2c);
 
-    // GPS init
-    let mut gps = GPS::new(peripherals.UART1, peripherals.GPIO6, peripherals.GPIO7).await;
+    // GPS init (also reads cached fix from SD and sends AID-INI hint)
+    let mut gps = GPS::new(
+        peripherals.UART1,
+        peripherals.GPIO6,
+        peripherals.GPIO7,
+        &mut sd,
+        &mut fix_led,
+    )
+    .await;
     info!("GPS init done");
 
     // BNO085 init
@@ -124,16 +138,10 @@ async fn main(spawner: Spawner) {
     let bme = Temp::new(i2c_bus).await;
     info!("BME280 init done");
 
-    let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(80)).unwrap();
-    let mut rmt_buffer = smart_led_buffer!(1);
-    let mut fix_led = SmartLedsAdapter::new(rmt.channel0, peripherals.GPIO8, &mut rmt_buffer);
-
     info!("Waiting for GPS fix (blocking)...");
-    //let begin_time = 0;
     let begin_time = gps.get_time(&mut fix_led).await;
     info!("GPS fix acquired, unix_ns={=u64}", begin_time);
 
-    // FS init
     let fs = Fs::new(
         sd,
         Rate::from_hz(100),

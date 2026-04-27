@@ -12,6 +12,27 @@ use header::{BLOCK_SIZE, Header};
 use sd::{SdCard, SdError};
 use temp::TempBlock;
 
+#[derive(Clone, Copy, Debug)]
+pub struct CachedFix {
+    pub lat_e7: i32,
+    pub lon_e7: i32,
+    pub alt_cm: i32,
+}
+
+pub async fn peek_last_fix<SPI, E>(sd: &mut SdCard<SPI>) -> Result<Option<CachedFix>, SdError<E>>
+where
+    SPI: SpiDevice<u8, Error = E>,
+{
+    match Header::read_from(sd).await? {
+        Some(h) if h.last_fix_valid != 0 => Ok(Some(CachedFix {
+            lat_e7: h.last_fix_lat_e7,
+            lon_e7: h.last_fix_lon_e7,
+            alt_cm: h.last_fix_alt_cm,
+        })),
+        _ => Ok(None),
+    }
+}
+
 pub struct Fs<SPI: SpiDevice<u8>> {
     sd: SdCard<SPI>,
     header: Header,
@@ -56,6 +77,13 @@ where
         delay: &mut impl embedded_hal_async::delay::DelayNs,
     ) -> Result<(), SdError<E>> {
         self.sd.write_block(idx, bytes, delay).await
+    }
+
+    pub fn set_last_fix(&mut self, lat_e7: i32, lon_e7: i32, alt_cm: i32) {
+        self.header.last_fix_valid = 1;
+        self.header.last_fix_lat_e7 = lat_e7;
+        self.header.last_fix_lon_e7 = lon_e7;
+        self.header.last_fix_alt_cm = alt_cm;
     }
 
     pub fn card_type(&self) -> &sd::CardType {
