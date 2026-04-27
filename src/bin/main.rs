@@ -13,12 +13,9 @@ use embassy_executor::Spawner;
 use embassy_time::{Delay, Instant};
 use esp_hal::{
     clock::CpuClock,
-    gpio::{Input, InputConfig, Level, Output, OutputConfig, Pull},
+    gpio::{Level, Output, OutputConfig},
     rmt::Rmt,
-    spi::{
-        Mode,
-        master::{Config as SPIConfig, Spi},
-    },
+    spi::{Mode, master::Config as SPIConfig},
     time::Rate,
     timer::timg::TimerGroup,
 };
@@ -30,6 +27,7 @@ use moto::{
     gps::GPS,
     gyro::Gyro,
     i2c::init_i2c,
+    spi::init_spi,
     temp::Temp,
 };
 use panic_rtt_target as _;
@@ -77,40 +75,21 @@ async fn main(spawner: Spawner) {
 
     info!("Embassy initialized!");
 
-    // SPI init
+    // SPI + SD init
 
-    let sclk = peripherals.GPIO2;
-    let mosi = peripherals.GPIO1;
     let mut cs = Output::new(peripherals.GPIO19, Level::High, OutputConfig::default());
-    let miso = Input::new(
-        peripherals.GPIO3,
-        InputConfig::default().with_pull(Pull::Up),
-    );
-
-    let mut spi = Spi::new(
+    let mut spi = init_spi(
         peripherals.SPI2,
-        SPIConfig::default()
-            .with_frequency(Rate::from_khz(100))
-            .with_mode(Mode::_0),
-    )
-    .unwrap()
-    .with_sck(sclk)
-    .with_miso(miso)
-    .with_mosi(mosi)
-    .into_async();
-
-    // SD card preinit
+        peripherals.GPIO2, // sclk
+        peripherals.GPIO1, // mosi
+        peripherals.GPIO3, // miso
+    );
 
     SdCard::preinit(&mut spi, &mut cs).await.unwrap();
 
-    // SPI bus
-
     let spi_bus = init_spi_bus(spi);
     let sd_dev = SpiDevice::new(spi_bus, cs);
-
-    // SD init
-
-    let sd = SdCard::init(sd_dev, &mut delay).await.unwrap();
+    let mut sd = SdCard::init(sd_dev, &mut delay).await.unwrap();
 
     info!("Init complete!");
 
